@@ -647,3 +647,18 @@ test("editing one side of the item page does not move the other", async ({ page,
   await page.locator("#cancel").click();
   expect(await top("#doc")).toBeCloseTo(doc, 0);
 });
+
+test("a lane chip shows its kind's colour, as the id column does", async ({ page, board }) => {
+  await page.goto(board.baseURL);
+  await expect(page.locator("#rows tr.item")).toHaveCount(4);
+  const style = (sel: string, prop: string) => page.locator(sel).evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+  for (const [kind, id] of [["BUG", "1"], ["TODO", "2"], ["KILLER", "3"], ["DEBT", "4"]]) {
+    const chip = `#filters [data-k=${kind}]`;
+    const colour = await style(`tr.item[data-id='${id}'] td.id`, "background-color");
+    // not selected: its border; selected: its fill
+    expect(await style(chip, "border-top-color"), kind).toBe(colour);
+    await page.locator(chip).click();
+    expect(await style(chip, "background-color"), kind).toBe(colour);
+    await page.locator("#filters [data-k=ALL]").click();
+  }
+});
