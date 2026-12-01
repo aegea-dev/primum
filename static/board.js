@@ -165,11 +165,15 @@ function draw(){
 // double-click on the grip fits the column to its content, at most the row.
 // No column is narrower than its header on one line, and needs first and
 // docs no narrower than all their content on one line. The table is never
-// wider than the page: what the minimums need comes out of the title
-// first, then out of whichever column has room above its own.
+// wider than the page: what the minimums need comes out of whichever
+// column has the most room above its own, the title last.
 const FLEX={title:{basis:.4,grow:3},needs:{basis:.1,grow:1,oneLine:true},docs:{basis:.1,grow:1,oneLine:true}};
 const MIN_WIDTH=40;
-const narrowest=(col,fit,head)=>Math.max(MIN_WIDTH,Math.ceil(head),FLEX[col]?.oneLine?Math.ceil(fit):0);
+// The title, whatever else wants room, keeps a third of the row, up to
+// 180px: on a narrow window it is what the row is read by.
+const TITLE_SHARE=1/3, TITLE_MIN=180;
+const narrowest=(col,fit,head,row)=>Math.max(MIN_WIDTH,Math.ceil(head),FLEX[col]?.oneLine?Math.ceil(fit):0,
+  col==='title'?Math.floor(Math.min(TITLE_MIN,row*TITLE_SHARE)):0);
 const sum=a=>a.reduce((s,x)=>s+x,0);
 // Each shown header with its column's content on one line (fit), its own
 // label (and sort mark) on one line with its padding (head), and the row's
@@ -192,7 +196,7 @@ function measureColumns(){
 }
 function layoutColumns(){
   const {table,ths,fit,head,row}=measureColumns();
-  const least=ths.map((th,n)=>narrowest(th.dataset.col,fit[n],head[n]));
+  const least=ths.map((th,n)=>narrowest(th.dataset.col,fit[n],head[n],row));
   const w=ths.map((th,n)=>Math.max(least[n],widths[th.dataset.col]||fit[n]));
   const flex=ths.map((th,n)=>n).filter(n=>FLEX[ths[n].dataset.col]&&!widths[ths[n].dataset.col]);
   if(flex.length){
@@ -203,7 +207,7 @@ function layoutColumns(){
   }
   let over=sum(w)-row;
   const title=ths.findIndex(th=>th.dataset.col==='title');
-  const order=ths.map((th,n)=>n).sort((a,b)=>(b===title)-(a===title)||(w[b]-least[b])-(w[a]-least[a]));
+  const order=ths.map((th,n)=>n).sort((a,b)=>(a===title)-(b===title)||(w[b]-least[b])-(w[a]-least[a]));
   for(const n of order){
     if(over<=0)break;
     const take=Math.min(over,w[n]-least[n]);
@@ -223,7 +227,7 @@ document.querySelectorAll('table.items thead th').forEach(th=>{
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     const x=e.clientX, start=th.getBoundingClientRect().width;
-    const {ths,fit,head}=measureColumns(), n=ths.indexOf(th), least=narrowest(th.dataset.col,fit[n],head[n]);
+    const {ths,fit,head,row}=measureColumns(), n=ths.indexOf(th), least=narrowest(th.dataset.col,fit[n],head[n],row);
     layoutColumns();
     grip.onpointermove=m=>{
       widths[th.dataset.col]=Math.max(least,Math.round(start+m.clientX-x));

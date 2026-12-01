@@ -774,3 +774,21 @@ test("the item page's sides run to the window's edges", async ({ page, board }) 
   const tabs = await box("#doctabs");
   expect(width - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(15);
 });
+
+test("on a narrow window the title stays readable and the table within the page", async ({ page, board }) => {
+  await page.setViewportSize({ width: 545, height: 900 });
+  await page.goto(board.baseURL);
+  // widths kept from a wide window, as a drag leaves them
+  await page.evaluate(() => localStorage.setItem("primum-board:işler",
+    JSON.stringify({ kind: "ALL", hideDone: true, sort: "priority", dir: -1, widths: { needs: 300, docs: 200 } })));
+  await page.reload();
+  await expect(page.locator("#rows tr.item")).toHaveCount(4);
+  const title = (await page.locator("table.items th[data-col=title]").boundingBox())!;
+  expect(title.width).toBeGreaterThanOrEqual(150);
+  const [table, page_] = await page.evaluate(() =>
+    [document.querySelector("table.items")!.getBoundingClientRect().width, document.documentElement.clientWidth]);
+  expect(table).toBeLessThanOrEqual(page_ + 0.5);
+  // the longest fixture title wraps by words, a few lines at most
+  const cell = (await page.locator("tr.item[data-id='2'] td.title").boundingBox())!;
+  expect(cell.height).toBeLessThan(100);
+});
