@@ -774,3 +774,79 @@ test("the item page's sides run to the window's edges", async ({ page, board }) 
   const tabs = await box("#doctabs");
   expect(width - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(15);
 });
+
+test("on a narrow window the title stays readable and the table within the page", async ({ page, board }) => {
+  await page.setViewportSize({ width: 545, height: 900 });
+  await page.goto(board.baseURL);
+  // widths kept from a wide window, as a drag leaves them
+  await page.evaluate(() => localStorage.setItem("primum-board:işler",
+    JSON.stringify({ kind: "ALL", hideDone: true, sort: "priority", dir: -1, widths: { needs: 300, docs: 200 } })));
+  await page.reload();
+  await expect(page.locator("#rows tr.item")).toHaveCount(4);
+  const title = (await page.locator("table.items th[data-col=title]").boundingBox())!;
+  expect(title.width).toBeGreaterThanOrEqual(150);
+  const [table, page_] = await page.evaluate(() =>
+    [document.querySelector("table.items")!.getBoundingClientRect().width, document.documentElement.clientWidth]);
+  expect(table).toBeLessThanOrEqual(page_ + 0.5);
+  // the longest fixture title wraps by words, a few lines at most
+  const cell = (await page.locator("tr.item[data-id='2'] td.title").boundingBox())!;
+  expect(cell.height).toBeLessThan(100);
+  // when needs first and docs cannot keep their content on one line, they
+  // wrap it rather than push the table past the window
+  await page.setViewportSize({ width: 480, height: 900 });
+  await page.evaluate(() => {
+    // many badges: needs first and docs cannot keep them on one line here
+    const row = document.querySelector("tr.item[data-id='1']")!;
+    row.querySelector("td.needs")!.innerHTML = '<a class="needbadge" href="#">#2</a>'.repeat(6);
+    row.querySelector("td.docs")!.innerHTML = '<button class="docbadge">spec</button>'.repeat(5);
+    (window as any).layoutColumns();
+  });
+  await expect.poll(() => page.evaluate(() =>
+    document.querySelector("table.items")!.getBoundingClientRect().width <= document.documentElement.clientWidth + 0.5)).toBe(true);
+  expect((await page.locator("table.items th[data-col=title]").boundingBox())!.width).toBeGreaterThanOrEqual(130);
+  // and nothing that fits its content is cut: the status select stays whole
+  const [statusCell, select] = await page.locator("tr.item[data-id='1'] [data-f=status]").evaluate((el) =>
+    [el.closest("td")!.getBoundingClientRect().right, el.getBoundingClientRect().right]);
+  expect(select).toBeLessThanOrEqual(statusCell);
+  // at no width does the page scroll sideways
+  for (const width of [1440, 1200, 1000, 900, 800, 700, 600, 545]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth), { message: `${width}px` }).toBe(true);
+  }
+  // a phone-sized window: docs goes, and the table still fits
+  await page.setViewportSize({ width: 420, height: 900 });
+  await expect(page.locator("table.items th[data-col=docs]")).toBeHidden();
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("the board fits a window of any width, the title keeping the room", async ({ page, board }) => {
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  const width = async (col: string) => (await page.locator(`table.items th[data-col=${col}]`).boundingBox())!.width;
+  await page.setViewportSize({ width: 952, height: 900 });
+  await page.goto(board.baseURL);
+  await expect(page.locator("#rows tr.item")).toHaveCount(4);
+  // an item that needs many and has many documents
+  const crowd = () => page.evaluate(() => {
+    const row = document.querySelector("tr.item[data-id='1']")!;
+    row.querySelector("td.needs")!.innerHTML = '<a class="needbadge" href="#">#2</a>'.repeat(8);
+    row.querySelector("td.docs")!.innerHTML = '<button class="docbadge">spec</button>'.repeat(3);
+    (window as any).layoutColumns();
+  });
+  await crowd();
+  // needs first keeps its badges on one line only up to 12% of the row
+  expect(await width("needs")).toBeLessThanOrEqual(952 * 0.12 + 1);
+  expect(await width("title")).toBeGreaterThan(2 * (await width("needs")));
+  // the badges in the rows are small, and the fade under the head a line
+  expect(await page.locator("tr.item[data-id='1'] .needbadge").first().evaluate((b) => getComputedStyle(b).fontSize)).toBe("11px");
+  expect(await page.locator("table.items th[data-col=title]").evaluate((th) => getComputedStyle(th, "::after").height)).toBe("1px");
+  // below 900px the score inputs go; below 600px docs; nothing scrolls sideways
+  for (const w of [1440, 1100, 952, 899, 760, 700, 599, 420, 320, 153]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await crowd();
+    await expect.poll(fits, { message: `${w}px` }).toBe(true);
+    await expect(page.locator("table.items th[data-col=impact]")).toBeVisible({ visible: w > 900 });
+    await expect(page.locator("table.items th[data-col=docs]")).toBeVisible({ visible: w > 600 });
+  }
+});

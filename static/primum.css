@@ -93,6 +93,9 @@ input[type=number]{-moz-appearance:textfield}
 .needbadge{display:inline-block;font-size:12px;line-height:1.4;padding:1px 9px;margin:0 4px 2px 0;border:1px solid var(--line-strong);border-radius:99px;color:var(--fg);text-decoration:none}
 .needbadge:hover{border-color:var(--accent)}
 .needbadge.blocked{border-color:var(--warn);color:var(--warn)}
+/* in the board's rows the badges are small, so a cell of several stays
+   compact */
+#rows .docbadge,#rows .needbadge{font-size:11px;line-height:1.3;padding:0 7px;margin:0 3px 2px 0}
 /* in the board's rows a badge swaps its colours on hover: its text's colour
  * becomes its background, the table's its text */
 #rows .docbadge:hover,#rows .needbadge:hover{background:var(--fg);border-color:var(--fg);color:var(--surface)}
@@ -174,7 +177,7 @@ main.itempage{flex:1;min-height:0;padding:16px 0 0}
  * marks the head "over" while something does. */
 .fade-head{--fade-bg:var(--bg)}
 table.items thead.fade-head{--fade-bg:var(--surface)}
-.fade-head.sidehead::after,table.items thead.fade-head th::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;pointer-events:none;opacity:0;transition:opacity .15s;background:linear-gradient(var(--fade-bg),transparent);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
+.fade-head.sidehead::after,table.items thead.fade-head th::after{content:"";position:absolute;left:0;right:0;top:100%;height:1px;pointer-events:none;opacity:0;transition:opacity .15s;background:linear-gradient(var(--fade-bg),transparent);-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
 .fade-head.over.sidehead::after,table.items thead.fade-head.over th::after{opacity:1}
 .md{font:15px/1.65 var(--font);color:var(--fg);max-width:74ch;overflow-wrap:anywhere}
 .md>*:first-child{margin-top:0}
@@ -200,8 +203,16 @@ table.items thead.fade-head{--fade-bg:var(--surface)}
 .split .md pre,.split pre.diff{white-space:pre-wrap;overflow-wrap:anywhere}
 .split .md table{max-width:100%}
 
-@media (max-width:700px){
+@media (max-width:900px){
   table.items th:nth-child(n+3):nth-child(-n+6),table.items td:nth-child(n+3):nth-child(-n+6){display:none}
+}
+/* a cell's controls shrink with it, when a window too narrow for the
+   columns' minimums makes every column give way */
+#rows select,#rows input.num{max-width:100%}
+/* narrower still, docs goes too (an item's page shows them), so the table
+   keeps within a phone-sized window */
+@media (max-width:600px){
+  table.items th[data-col=docs],table.items td.docs{display:none}
 }
 
 /* The History tab: each change, opening to its diff. */

@@ -164,12 +164,22 @@ function draw(){
 // too narrow. A column dragged by its header's grip keeps that width; a
 // double-click on the grip fits the column to its content, at most the row.
 // No column is narrower than its header on one line, and needs first and
-// docs no narrower than all their content on one line. The table is never
-// wider than the page: what the minimums need comes out of the title
-// first, then out of whichever column has room above its own.
+// docs no narrower than all their content on one line while it fits. The
+// table is never wider than the page: what the minimums need comes out of
+// whichever column has the most room above its own, the title last; then
+// needs first and docs wrap their badges.
 const FLEX={title:{basis:.4,grow:3},needs:{basis:.1,grow:1,oneLine:true},docs:{basis:.1,grow:1,oneLine:true}};
 const MIN_WIDTH=40;
-const narrowest=(col,fit,head)=>Math.max(MIN_WIDTH,Math.ceil(head),FLEX[col]?.oneLine?Math.ceil(fit):0);
+// The title, whatever else wants room, keeps a third of the row, up to
+// 180px: on a narrow window it is what the row is read by.
+// Columns that fit their content (id, the scores, status: inputs and a
+// select) are never narrower than it. needs first and docs keep theirs on
+// one line up to 12% of the row each; more badges than that wrap,
+// and the title has the room.
+const TITLE_SHARE=1/3, TITLE_MIN=180, ONE_LINE_FROM=900, ONE_LINE_SHARE=.12;
+const narrowest=(col,fit,head,row)=>Math.max(MIN_WIDTH,Math.ceil(head),
+  !FLEX[col]?Math.ceil(fit):FLEX[col].oneLine?Math.min(Math.ceil(fit),Math.floor(row*ONE_LINE_SHARE)):0,
+  col==='title'?Math.floor(Math.min(TITLE_MIN,row*TITLE_SHARE)):0);
 const sum=a=>a.reduce((s,x)=>s+x,0);
 // Each shown header with its column's content on one line (fit), its own
 // label (and sort mark) on one line with its padding (head), and the row's
@@ -192,26 +202,50 @@ function measureColumns(){
 }
 function layoutColumns(){
   const {table,ths,fit,head,row}=measureColumns();
-  const least=ths.map((th,n)=>narrowest(th.dataset.col,fit[n],head[n]));
+  const least=ths.map((th,n)=>narrowest(th.dataset.col,fit[n],head[n],row));
   const w=ths.map((th,n)=>Math.max(least[n],widths[th.dataset.col]||fit[n]));
   const flex=ths.map((th,n)=>n).filter(n=>FLEX[ths[n].dataset.col]&&!widths[ths[n].dataset.col]);
   if(flex.length){
     const basis=flex.map(n=>FLEX[ths[n].dataset.col].basis*row);
     const left=row-sum(w.filter((x,n)=>!flex.includes(n)))-sum(basis);
-    const share=left>=0?flex.map(n=>FLEX[ths[n].dataset.col].grow):basis;
+    // on a narrower window the room left goes to the title alone
+    const grow=n=>row<ONE_LINE_FROM&&FLEX[ths[n].dataset.col].oneLine?0:FLEX[ths[n].dataset.col].grow;
+    const share=left>=0?flex.map(grow):basis;
     flex.forEach((n,k)=>{w[n]=Math.max(least[n],basis[k]+left*share[k]/sum(share));});
   }
   let over=sum(w)-row;
   const title=ths.findIndex(th=>th.dataset.col==='title');
-  const order=ths.map((th,n)=>n).sort((a,b)=>(b===title)-(a===title)||(w[b]-least[b])-(w[a]-least[a]));
-  for(const n of order){
-    if(over<=0)break;
-    const take=Math.min(over,w[n]-least[n]);
-    w[n]-=take; over-=take;
-  }
-  // every column dragged and narrower than the row, or minimums that do not fit
-  if(!flex.length||over>0)table.style.width=sum(w)+'px';
-  ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
+  const order=ths.map((th,n)=>n).sort((a,b)=>(a===title)-(b===title)||(w[b]-least[b])-(w[a]-least[a]));
+  const give=floor=>{
+    for(const n of order){
+      if(over<=0)break;
+      const take=Math.max(0,Math.min(over,w[n]-floor(n)));
+      w[n]-=take; over-=take;
+    }
+  };
+  const squeeze=()=>{
+    give(n=>least[n]);
+    // still too wide: needs first and docs wrap their badges, down to their
+    // header's width
+    if(over>0)give(n=>FLEX[ths[n].dataset.col]?.oneLine?Math.max(MIN_WIDTH,Math.ceil(head[n])):least[n]);
+    // and as a last resort, on a window too narrow for the minimums, every
+    // column shrinks in proportion (its controls with it, its words wrap):
+    // the table never leaves the page
+    if(over>0){
+      const k=(sum(w)-over)/sum(w);
+      for(let n=0;n<w.length;n++)w[n]*=k;
+      over=0;
+    }
+  };
+  const apply=()=>{
+    table.style.width=flex.length?'':sum(w)+'px';
+    ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
+  };
+  squeeze(); apply();
+  // what a browser draws can be wider than the widths add up to (controls,
+  // rounding): take what spills over the same way
+  over=table.getBoundingClientRect().width-row;
+  if(over>0.5){squeeze(); apply();}
 }
 
 document.querySelectorAll('table.items thead th').forEach(th=>{
@@ -223,7 +257,7 @@ document.querySelectorAll('table.items thead th').forEach(th=>{
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     const x=e.clientX, start=th.getBoundingClientRect().width;
-    const {ths,fit,head}=measureColumns(), n=ths.indexOf(th), least=narrowest(th.dataset.col,fit[n],head[n]);
+    const {ths,fit,head,row}=measureColumns(), n=ths.indexOf(th), least=narrowest(th.dataset.col,fit[n],head[n],row);
     layoutColumns();
     grip.onpointermove=m=>{
       widths[th.dataset.col]=Math.max(least,Math.round(start+m.clientX-x));
