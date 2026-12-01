@@ -707,6 +707,12 @@ test("each side of the item page has a button back to its top", async ({ page, b
     expect(b.y + b.height).toBeGreaterThan(s.y + s.height - 60);
     await expect(page.locator(button)).toHaveText("▲");
     expect(await page.locator(button).evaluate((el) => getComputedStyle(el).borderRadius)).toBe("50%");
+    // inverse of the page, so it stands out in either theme
+    const [bg, fg, pageBg, pageFg] = await page.locator(button).evaluate((el) => {
+      const s = getComputedStyle(el), b = getComputedStyle(document.body);
+      return [s.backgroundColor, s.color, b.backgroundColor, b.color];
+    });
+    expect([bg, fg]).toEqual([pageFg, pageBg]);
     // on hover it says what it does
     await page.locator(button).hover();
     await expect.poll(() => page.locator(button).evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"scroll to the top"');

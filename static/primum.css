@@ -113,10 +113,11 @@ main.itempage{flex:1;min-height:0;padding:16px 16px 0}
 /* placed, so a side's scroll to the top button can sit over its corner */
 .split>section.left{grid-area:1/1}.divider{grid-area:1/2}.docpane{grid-area:1/3}
 /* Back to the top of a side: a round button over its bottom right corner,
- * shown once the side has scrolled, saying what it does on hover. */
-.totop{grid-row:1;align-self:end;justify-self:end;position:relative;z-index:4;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 18px 16px 0;padding:0;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);font-size:13px;cursor:pointer}
+ * shown once the side has scrolled, saying what it does on hover; in the
+ * page's colours reversed, so it stands out in either theme. */
+.totop{grid-row:1;align-self:end;justify-self:end;position:relative;z-index:4;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 18px 16px 0;padding:0;border-radius:50%;border:1px solid var(--fg);background:var(--fg);color:var(--bg);font-size:13px;cursor:pointer}
 #totop-text{grid-column:1}#totop-docs{grid-column:3}
-.totop:hover{border-color:var(--accent);color:var(--accent)}
+.totop:hover{border-color:var(--accent);background:var(--accent);color:#fff}
 .totop::after{content:"scroll to the top";position:absolute;right:0;bottom:calc(100% + 6px);white-space:nowrap;font-size:12px;padding:3px 8px;border-radius:6px;background:var(--fg);color:var(--surface);opacity:0;pointer-events:none;transition:opacity .15s}
 .totop:hover::after{opacity:1}
 .divider{cursor:col-resize;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}
