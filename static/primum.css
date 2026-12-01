@@ -26,6 +26,9 @@ a.ref:hover{text-decoration:underline}
 button.chip{padding:3px 11px;border:1px solid var(--bar-line);border-radius:99px;background:transparent;color:var(--bar-fg);cursor:pointer}
 button.chip:hover{background:var(--button-hover)}
 button.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* a lane's chip has its kind's colour, as its items' ids do: as the border,
+   and as the fill when selected */
+button.chip[class*=kind-]{border-color:var(--kind-color)}
 button.chip.on[class*=kind-]{background:var(--kind-color);border-color:var(--kind-color)}
 .counts{color:var(--mut)}
 .counts .doing-count{color:var(--doing-bar);margin-left:8px}
