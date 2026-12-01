@@ -172,8 +172,12 @@ const FLEX={title:{basis:.4,grow:3},needs:{basis:.1,grow:1,oneLine:true},docs:{b
 const MIN_WIDTH=40;
 // The title, whatever else wants room, keeps a third of the row, up to
 // 180px: on a narrow window it is what the row is read by.
-const TITLE_SHARE=1/3, TITLE_MIN=180;
-const narrowest=(col,fit,head,row)=>Math.max(MIN_WIDTH,Math.ceil(head),FLEX[col]?.oneLine?Math.ceil(fit):0,
+// Columns that fit their content (id, the scores, status: inputs and a
+// select) are never narrower than it. needs first and docs keep theirs on
+// one line only on a wide window; on a narrower one they wrap it.
+const TITLE_SHARE=1/3, TITLE_MIN=180, ONE_LINE_FROM=900;
+const narrowest=(col,fit,head,row)=>Math.max(MIN_WIDTH,Math.ceil(head),
+  !FLEX[col]||(FLEX[col].oneLine&&row>=ONE_LINE_FROM)?Math.ceil(fit):0,
   col==='title'?Math.floor(Math.min(TITLE_MIN,row*TITLE_SHARE)):0);
 const sum=a=>a.reduce((s,x)=>s+x,0);
 // Each shown header with its column's content on one line (fit), its own
@@ -203,7 +207,9 @@ function layoutColumns(){
   if(flex.length){
     const basis=flex.map(n=>FLEX[ths[n].dataset.col].basis*row);
     const left=row-sum(w.filter((x,n)=>!flex.includes(n)))-sum(basis);
-    const share=left>=0?flex.map(n=>FLEX[ths[n].dataset.col].grow):basis;
+    // on a narrower window the room left goes to the title alone
+    const grow=n=>row<ONE_LINE_FROM&&FLEX[ths[n].dataset.col].oneLine?0:FLEX[ths[n].dataset.col].grow;
+    const share=left>=0?flex.map(grow):basis;
     flex.forEach((n,k)=>{w[n]=Math.max(least[n],basis[k]+left*share[k]/sum(share));});
   }
   let over=sum(w)-row;
@@ -223,6 +229,15 @@ function layoutColumns(){
   // every column dragged and narrower than the row, or minimums that do not fit
   if(!flex.length||over>0)table.style.width=sum(w)+'px';
   ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
+  // what a browser draws can be wider than the widths add up to (Firefox's
+  // controls, rounding): take what spills over from the columns as above
+  over=table.getBoundingClientRect().width-row;
+  if(over>0.5){
+    give(n=>least[n]);
+    if(over>0)give(n=>FLEX[ths[n].dataset.col]?.oneLine?Math.max(MIN_WIDTH,Math.ceil(head[n])):least[n]);
+    table.style.width=over>0?sum(w)+'px':'';
+    ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
+  }
 }
 
 document.querySelectorAll('table.items thead th').forEach(th=>{

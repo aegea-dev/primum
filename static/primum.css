@@ -203,6 +203,11 @@ table.items thead.fade-head{--fade-bg:var(--surface)}
 @media (max-width:700px){
   table.items th:nth-child(n+3):nth-child(-n+6),table.items td:nth-child(n+3):nth-child(-n+6){display:none}
 }
+/* narrower still, docs goes too (an item's page shows them), so the table
+   keeps within a phone-sized window */
+@media (max-width:600px){
+  table.items th[data-col=docs],table.items td.docs{display:none}
+}
 
 /* The History tab: each change, opening to its diff. */
 ol.history{list-style:none;padding:0;margin:0}

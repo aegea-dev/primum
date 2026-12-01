@@ -804,4 +804,19 @@ test("on a narrow window the title stays readable and the table within the page"
   await expect.poll(() => page.evaluate(() =>
     document.querySelector("table.items")!.getBoundingClientRect().width <= document.documentElement.clientWidth + 0.5)).toBe(true);
   expect((await page.locator("table.items th[data-col=title]").boundingBox())!.width).toBeGreaterThanOrEqual(130);
+  // and nothing that fits its content is cut: the status select stays whole
+  const [statusCell, select] = await page.locator("tr.item[data-id='1'] [data-f=status]").evaluate((el) =>
+    [el.closest("td")!.getBoundingClientRect().right, el.getBoundingClientRect().right]);
+  expect(select).toBeLessThanOrEqual(statusCell);
+  // at no width does the page scroll sideways
+  for (const width of [1440, 1200, 1000, 900, 800, 700, 600, 545]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth), { message: `${width}px` }).toBe(true);
+  }
+  // a phone-sized window: docs goes, and the table still fits
+  await page.setViewportSize({ width: 420, height: 900 });
+  await expect(page.locator("table.items th[data-col=docs]")).toBeHidden();
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
