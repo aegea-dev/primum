@@ -728,3 +728,30 @@ test("each side of the item page has a button back to its top", async ({ page, b
   await page.locator("#totop-text").click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test("the board wears the docs site's logo and fonts", async ({ page, board }) => {
+  await page.goto(board.baseURL);
+  // the logo's three bars before the name, at the top left
+  const brand = page.locator("nav.secnav .secnav-brand");
+  await expect(brand.locator("svg.logo rect")).toHaveCount(3);
+  await expect(brand).toHaveText("primum");
+  const [logo, name] = await brand.evaluate((a) => {
+    const r = document.createRange();
+    r.selectNodeContents(a.lastChild!);
+    return [a.querySelector("svg")!.getBoundingClientRect().right, r.getBoundingClientRect().left];
+  });
+  expect(logo).toBeLessThanOrEqual(name);
+  // the tab's icon
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  expect((await page.request.get(new URL(icon!, page.url()).href)).ok()).toBe(true);
+  // the docs site's fonts: Starlight's system stacks, and its logo's for the name
+  const fonts = await page.evaluate(() => [
+    getComputedStyle(document.body).fontFamily,
+    getComputedStyle(document.querySelector(".header .hmeta")!).fontFamily,
+    getComputedStyle(document.querySelector(".secnav-brand")!).fontFamily,
+  ]);
+  expect(fonts[0]).toContain("Roboto");
+  expect(fonts[1]).toContain("SFMono-Regular");
+  expect(fonts[1]).toContain("Liberation Mono");
+  expect(fonts[2]).toMatch(/^ui-sans-serif/);
+});
