@@ -14,7 +14,12 @@ project.
   documents and status. Scores and status are edited in place; closed items'
   scores are not editable. **needs first** shows each item needed as a
   badge that opens it, those not done yet in orange.
-- **Lanes as filters** in the toolbar, with counts of what the table can
+- **Column widths**: drag the line beside a column's header to make it
+  wider or narrower, or double-click the line to fit the column to its
+  content. Widths are remembered per project in the browser. No header
+  is narrower than its name, and the table is never wider than the page.
+- **Lanes as filters** in the toolbar, each chip in its kind's colour (the
+  colour of that kind's ids), with counts of what the table can
   show (closed items count only while **hide done** is off); **hide done**;
   and **Sort** by priority, id, any score, title or status (or click a
   column; again to reverse). The sorted column's header shows ▲ for
