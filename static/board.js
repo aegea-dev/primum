@@ -174,10 +174,11 @@ const MIN_WIDTH=40;
 // 180px: on a narrow window it is what the row is read by.
 // Columns that fit their content (id, the scores, status: inputs and a
 // select) are never narrower than it. needs first and docs keep theirs on
-// one line only on a wide window; on a narrower one they wrap it.
-const TITLE_SHARE=1/3, TITLE_MIN=180, ONE_LINE_FROM=900;
+// one line up to 12% of the row each; more badges than that wrap,
+// and the title has the room.
+const TITLE_SHARE=1/3, TITLE_MIN=180, ONE_LINE_FROM=900, ONE_LINE_SHARE=.12;
 const narrowest=(col,fit,head,row)=>Math.max(MIN_WIDTH,Math.ceil(head),
-  !FLEX[col]||(FLEX[col].oneLine&&row>=ONE_LINE_FROM)?Math.ceil(fit):0,
+  !FLEX[col]?Math.ceil(fit):FLEX[col].oneLine?Math.min(Math.ceil(fit),Math.floor(row*ONE_LINE_SHARE)):0,
   col==='title'?Math.floor(Math.min(TITLE_MIN,row*TITLE_SHARE)):0);
 const sum=a=>a.reduce((s,x)=>s+x,0);
 // Each shown header with its column's content on one line (fit), its own
@@ -222,22 +223,29 @@ function layoutColumns(){
       w[n]-=take; over-=take;
     }
   };
-  give(n=>least[n]);
-  // still too wide: needs first and docs wrap their badges, down to their
-  // header's width, before the table leaves the page
-  if(over>0)give(n=>FLEX[ths[n].dataset.col]?.oneLine?Math.max(MIN_WIDTH,Math.ceil(head[n])):least[n]);
-  // every column dragged and narrower than the row, or minimums that do not fit
-  if(!flex.length||over>0)table.style.width=sum(w)+'px';
-  ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
-  // what a browser draws can be wider than the widths add up to (Firefox's
-  // controls, rounding): take what spills over from the columns as above
-  over=table.getBoundingClientRect().width-row;
-  if(over>0.5){
+  const squeeze=()=>{
     give(n=>least[n]);
+    // still too wide: needs first and docs wrap their badges, down to their
+    // header's width
     if(over>0)give(n=>FLEX[ths[n].dataset.col]?.oneLine?Math.max(MIN_WIDTH,Math.ceil(head[n])):least[n]);
-    table.style.width=over>0?sum(w)+'px':'';
+    // and as a last resort, on a window too narrow for the minimums, every
+    // column shrinks in proportion (its controls with it, its words wrap):
+    // the table never leaves the page
+    if(over>0){
+      const k=(sum(w)-over)/sum(w);
+      for(let n=0;n<w.length;n++)w[n]*=k;
+      over=0;
+    }
+  };
+  const apply=()=>{
+    table.style.width=flex.length?'':sum(w)+'px';
     ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
-  }
+  };
+  squeeze(); apply();
+  // what a browser draws can be wider than the widths add up to (controls,
+  // rounding): take what spills over the same way
+  over=table.getBoundingClientRect().width-row;
+  if(over>0.5){squeeze(); apply();}
 }
 
 document.querySelectorAll('table.items thead th').forEach(th=>{
