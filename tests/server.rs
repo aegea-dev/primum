@@ -347,3 +347,34 @@ async fn saving_a_document_replaces_its_text() {
         assert!(v.to_string().contains(says), "{v}");
     }
 }
+
+#[tokio::test]
+async fn the_favicon_is_the_docs_sites() {
+    let d = tempfile::tempdir().unwrap();
+    let (_, app) = setup(d.path());
+    let res = app
+        .clone()
+        .oneshot(
+            Request::get("/static/favicon.svg")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        res.headers()[axum::http::header::CONTENT_TYPE],
+        "image/svg+xml"
+    );
+    let (_, page) = get(&app, "/p/i%C5%9Fler/").await;
+    assert!(
+        page.contains(r#"<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">"#),
+        "{page}"
+    );
+    // one logo: the board's copy is the docs site's, byte for byte
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert_eq!(
+        std::fs::read_to_string(root.join("static/favicon.svg")).unwrap(),
+        std::fs::read_to_string(root.join("docs/public/favicon.svg")).unwrap()
+    );
+}

@@ -579,6 +579,13 @@ async fn api_resolve(
 
 /// (name, content type, text) of every file under static/, embedded.
 static ASSETS: &[(&str, &str, &str)] = &[
+    // a copy of docs/public/favicon.svg (docs/ is not in the crate); a test
+    // keeps the two the same
+    (
+        "favicon.svg",
+        "image/svg+xml",
+        include_str!("../static/favicon.svg"),
+    ),
     (
         "chrome.css",
         "text/css; charset=utf-8",

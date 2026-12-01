@@ -92,6 +92,23 @@ function alignBars(){
 }
 window.addEventListener('resize',()=>alignBars());
 
+// Each side's scroll to the top button shows once that side has scrolled;
+// stacked on a narrow window the page scrolls, and one button serves it.
+const TOTOP=[['#totop-text','section.left'],['#totop-docs','#docpane']];
+const stacked=()=>matchMedia('(max-width:1100px)').matches;
+function drawTotop(){
+  TOTOP.forEach(([button,side],n)=>{
+    const el=$(side);
+    const scrolled=stacked()?(n===0?window.scrollY:0):(el.offsetParent?el.scrollTop:0);
+    $(button).classList.toggle('hide',scrolled<200);
+  });
+}
+TOTOP.forEach(([button,side])=>{
+  $(button).onclick=()=>(stacked()?window:$(side)).scrollTo({top:0,behavior:'smooth'});
+});
+document.addEventListener('scroll',drawTotop,{capture:true,passive:true});
+window.addEventListener('resize',drawTotop);
+
 // What a sync could not decide: both sides of each field, the text and
 // each document, with "keep" buttons.
 function drawConflicts(){

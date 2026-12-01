@@ -44,6 +44,8 @@ not decide something, each conflicting field's two sides to choose between.
   remembered per project; a double-click puts them back to half and half.
   Each side scrolls on its own, its head staying in view. On a narrow
   window the documents go below the text.
+- Once a side has scrolled, a round ▲ button at its bottom right goes
+  back to its top.
 
 ## Light and dark
 

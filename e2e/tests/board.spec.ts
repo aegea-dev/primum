@@ -272,8 +272,12 @@ test("the item's text and documents fill their side, wide content included", asy
     await page.mouse.up();
   };
   const fits = (sel: string) => page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  // the inner box's width over the outer's content width (inside its padding)
   const fill = async (inner: string, outer: string) =>
-    (await page.locator(inner).boundingBox())!.width / (await page.locator(outer).boundingBox())!.width;
+    (await page.locator(inner).boundingBox())!.width / await page.locator(outer).evaluate((el) => {
+      const s = getComputedStyle(el);
+      return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    });
   // left side wide: the text fills it
   await drag(1200);
   expect(await fill("#view", "section.left")).toBeGreaterThan(0.98);
@@ -685,4 +689,88 @@ test("the sorted column's header shows the direction, smaller than its label", a
   await expect(page.locator("#sort-select")).toHaveValue("title");
   await page.locator("#sort-select").selectOption("priority");
   await expect(page.locator("table.items .sortmark")).toHaveCount(0);
+});
+
+test("each side of the item page has a button back to its top", async ({ page, board }) => {
+  await page.goto(`${board.baseURL}/p/i%C5%9Fler/item/1`);
+  await expect(page.locator("#doc h1")).toBeVisible();
+  await page.locator("#edit").click();
+  await page.locator("#editor").fill(Array.from({ length: 80 }, (_, n) => `Satır ${n}: ğüşıöç`).join("\n\n"));
+  await page.locator("#save").click();
+  await expect(page.locator("#view p").nth(70)).toBeAttached();
+  await page.locator("#doc").evaluate((el) => { el.innerHTML += "<p>ayrıntı</p>".repeat(80); });
+  for (const [button, side] of [["#totop-text", "section.left"], ["#totop-docs", "#docpane"]]) {
+    // at the top it has nothing to do
+    await expect(page.locator(button)).toBeHidden();
+    await page.locator(side).evaluate((el) => { el.scrollTop = 800; });
+    await expect(page.locator(button)).toBeVisible();
+    // round, a triangle, at the bottom right of its side
+    const [b, s] = [(await page.locator(button).boundingBox())!, (await page.locator(side).boundingBox())!];
+    expect(b.width).toBeCloseTo(b.height, 0);
+    expect(b.x + b.width).toBeGreaterThan(s.x + s.width - 60);
+    expect(b.y + b.height).toBeGreaterThan(s.y + s.height - 60);
+    await expect(page.locator(button)).toHaveText("▲");
+    expect(await page.locator(button).evaluate((el) => getComputedStyle(el).borderRadius)).toBe("50%");
+    // inverse of the page, so it stands out in either theme
+    const [bg, fg, pageBg, pageFg] = await page.locator(button).evaluate((el) => {
+      const s = getComputedStyle(el), b = getComputedStyle(document.body);
+      return [s.backgroundColor, s.color, b.backgroundColor, b.color];
+    });
+    expect([bg, fg]).toEqual([pageFg, pageBg]);
+    // on hover it says what it does
+    await page.locator(button).hover();
+    await expect.poll(() => page.locator(button).evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"scroll to the top"');
+    await page.locator(button).click();
+    await expect.poll(() => page.locator(side).evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(page.locator(button)).toBeHidden();
+  }
+  // stacked on a narrow window the page scrolls: one button, for the page
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await expect(page.locator("#totop-text")).toBeVisible();
+  await expect(page.locator("#totop-docs")).toBeHidden();
+  await page.locator("#totop-text").click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("the board wears the docs site's logo and fonts", async ({ page, board }) => {
+  await page.goto(board.baseURL);
+  // the logo's three bars before the name, at the top left
+  const brand = page.locator("nav.secnav .secnav-brand");
+  await expect(brand.locator("svg.logo rect")).toHaveCount(3);
+  await expect(brand).toHaveText("primum");
+  const [logo, name] = await brand.evaluate((a) => {
+    const r = document.createRange();
+    r.selectNodeContents(a.lastChild!);
+    return [a.querySelector("svg")!.getBoundingClientRect().right, r.getBoundingClientRect().left];
+  });
+  expect(logo).toBeLessThanOrEqual(name);
+  // the tab's icon
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  expect((await page.request.get(new URL(icon!, page.url()).href)).ok()).toBe(true);
+  // the docs site's fonts: Starlight's system stacks, and its logo's for the name
+  const fonts = await page.evaluate(() => [
+    getComputedStyle(document.body).fontFamily,
+    getComputedStyle(document.querySelector(".header .hmeta")!).fontFamily,
+    getComputedStyle(document.querySelector(".secnav-brand")!).fontFamily,
+  ]);
+  expect(fonts[0]).toContain("Roboto");
+  expect(fonts[1]).toContain("SFMono-Regular");
+  expect(fonts[1]).toContain("Liberation Mono");
+  expect(fonts[2]).toMatch(/^ui-sans-serif/);
+});
+
+test("the item page's sides run to the window's edges", async ({ page, board }) => {
+  await page.goto(`${board.baseURL}/p/i%C5%9Fler/item/1`);
+  await expect(page.locator("#doc h1")).toBeVisible();
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  // the text side starts at the left edge, the documents end at the right,
+  // so the documents' scrollbar is the window's; the text keeps its inset
+  expect((await box("section.left")).x).toBe(0);
+  const docs = await box("#docpane");
+  expect(docs.x + docs.width).toBeCloseTo(width, 0);
+  expect((await box("section.left .sidehead")).x).toBeCloseTo(16, 0);
+  const tabs = await box("#doctabs");
+  expect(width - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(15);
 });
