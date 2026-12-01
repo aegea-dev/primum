@@ -57,6 +57,7 @@ table.items.measuring{table-layout:auto;width:max-content}
 table.items.measuring th,table.items.measuring td{white-space:nowrap}
 table.items th .grip{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;z-index:3}
 table.items th.sorted{color:var(--fg)}
+table.items th .sortmark{font-size:8px;margin-left:4px;vertical-align:1px}
 table.items td.n,table.items th.n{text-align:center;font-variant-numeric:tabular-nums}
 /* docs and status, the last two columns: titles over their contents */
 table.items th:nth-last-child(-n+2),table.items td:nth-last-child(-n+2){text-align:center}

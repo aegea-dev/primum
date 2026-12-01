@@ -662,3 +662,27 @@ test("a lane chip shows its kind's colour, as the id column does", async ({ page
     await page.locator("#filters [data-k=ALL]").click();
   }
 });
+
+test("the sorted column's header shows the direction, smaller than its label", async ({ page, board }) => {
+  await page.goto(board.baseURL);
+  await expect(page.locator("#rows tr.item")).toHaveCount(4);
+  const mark = (col: string) => page.locator(`table.items th[data-col=${col}] .sortmark`);
+  // by priority no column sorts, so none shows a mark
+  await expect(page.locator("table.items .sortmark")).toHaveCount(0);
+  // a score sorts highest first: down; again: up
+  await page.locator("table.items th[data-col=impact]").click();
+  await expect(mark("impact")).toHaveText("▼");
+  await page.locator("table.items th[data-col=impact]").click();
+  await expect(mark("impact")).toHaveText("▲");
+  // the title sorts A to Z first: up, and only it shows a mark
+  await page.locator("table.items th[data-col=title]").click();
+  await expect(mark("title")).toHaveText("▲");
+  await expect(page.locator("table.items .sortmark")).toHaveCount(1);
+  const sizes = await page.locator("table.items th[data-col=title]").evaluate((th) =>
+    [parseFloat(getComputedStyle(th.querySelector(".sortmark")!).fontSize), parseFloat(getComputedStyle(th).fontSize)]);
+  expect(sizes[0]).toBeLessThan(sizes[1]);
+  // the settings bar's Sort select stays in step, and back to priority clears it
+  await expect(page.locator("#sort-select")).toHaveValue("title");
+  await page.locator("#sort-select").selectOption("priority");
+  await expect(page.locator("table.items .sortmark")).toHaveCount(0);
+});

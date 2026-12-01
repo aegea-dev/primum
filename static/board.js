@@ -114,7 +114,19 @@ function openItem(stem,doc){
 
 function draw(){
   drawFilters(); drawNext();
-  document.querySelectorAll('th[data-s]').forEach(th=>th.classList.toggle('sorted',th.dataset.s===sort));
+  // the sorted column's header: ▲ ascending, ▼ descending, after its label
+  document.querySelectorAll('th[data-s]').forEach(th=>{
+    const on=th.dataset.s===sort;
+    th.classList.toggle('sorted',on);
+    let mark=th.querySelector('.sortmark');
+    if(on&&!mark){
+      mark=document.createElement('span');
+      mark.className='sortmark';
+      th.firstChild.after(mark);
+    }
+    if(on)mark.textContent=dir>0?'▲':'▼';
+    else mark?.remove();
+  });
   $('#rows').innerHTML=visible().map((i,n)=>`
    <tr class="item ${n%2?'alt':''} ${i.id===selectedId?'selected':''} ${i.status==='doing'?'doing':''} ${i.blocked?'blocked':''} ${isClosed(i)?'done':''}" data-id="${i.id}" data-stem="${i.stem}">
     <td class="id ${kindClass(i.kind)}" title="${i.kind}">${label(i.id)}</td>
@@ -160,7 +172,8 @@ const MIN_WIDTH=40;
 const narrowest=(col,fit,head)=>Math.max(MIN_WIDTH,Math.ceil(head),FLEX[col]?.oneLine?Math.ceil(fit):0);
 const sum=a=>a.reduce((s,x)=>s+x,0);
 // Each shown header with its column's content on one line (fit), its own
-// label on one line with its padding (head), and the row's width.
+// label (and sort mark) on one line with its padding (head), and the row's
+// width.
 function measureColumns(){
   const table=$('table.items');
   const ths=Array.from(table.querySelectorAll('thead th')).filter(th=>th.offsetParent);
@@ -170,7 +183,8 @@ function measureColumns(){
   const fit=ths.map(th=>th.getBoundingClientRect().width);
   const head=ths.map(th=>{
     const r=document.createRange(), css=getComputedStyle(th);
-    r.selectNodeContents(th.firstChild);
+    r.setStart(th.firstChild,0);
+    r.setEndAfter(th.querySelector('.sortmark')??th.firstChild);
     return r.getBoundingClientRect().width+parseFloat(css.paddingLeft)+parseFloat(css.paddingRight)+1;
   });
   table.classList.remove('measuring');

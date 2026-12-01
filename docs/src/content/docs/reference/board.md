@@ -17,7 +17,8 @@ project.
 - **Lanes as filters** in the toolbar, with counts of what the table can
   show (closed items count only while **hide done** is off); **hide done**;
   and **Sort** by priority, id, any score, title or status (or click a
-  column).
+  column; again to reverse). The sorted column's header shows ▲ for
+  ascending or ▼ for descending.
 - **+ new** adds an item.
 - A document badge opens the item on that document.
 - Keys: `j` or down and `k` or up move between rows, Enter opens one.
