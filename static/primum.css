@@ -103,13 +103,17 @@ input[type=number]{-moz-appearance:textfield}
    a narrow window. Side by side the page fits the window and each side
    scrolls on its own, so there is one scrollbar per side. */
 body:has(>main.itempage){height:100vh;display:flex;flex-direction:column}
-main.itempage{flex:1;min-height:0;padding:16px 16px 0}
+main.itempage{flex:1;min-height:0;padding:16px 0 0}
 /* half and half until the divider is dragged: item.js then sets --left;
  * 240px keeps both sides */
 .split{display:grid;grid-template-columns:minmax(240px,var(--left,1fr)) 9px minmax(240px,1fr);column-gap:20px;height:100%}
 .split.single{grid-template-columns:minmax(0,74ch)}
 /* no top padding: scrolled text would show above the sticky head */
-.split>section.left,.docpane{min-height:0;overflow:auto;padding:0 8px 48px 0}
+.split>section.left,.docpane{min-height:0;overflow:auto}
+/* the sides run to the window's edges, so the documents' scrollbar is at
+ * the window's; the inset is inside them */
+.split>section.left{padding:0 8px 48px 16px}
+.docpane{padding:0 16px 48px 0}
 /* placed, so a side's scroll to the top button can sit over its corner */
 .split>section.left{grid-area:1/1}.divider{grid-area:1/2}.docpane{grid-area:1/3}
 /* Back to the top of a side: a round button over its bottom right corner,

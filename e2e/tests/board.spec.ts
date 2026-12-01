@@ -272,8 +272,12 @@ test("the item's text and documents fill their side, wide content included", asy
     await page.mouse.up();
   };
   const fits = (sel: string) => page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  // the inner box's width over the outer's content width (inside its padding)
   const fill = async (inner: string, outer: string) =>
-    (await page.locator(inner).boundingBox())!.width / (await page.locator(outer).boundingBox())!.width;
+    (await page.locator(inner).boundingBox())!.width / await page.locator(outer).evaluate((el) => {
+      const s = getComputedStyle(el);
+      return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    });
   // left side wide: the text fills it
   await drag(1200);
   expect(await fill("#view", "section.left")).toBeGreaterThan(0.98);
@@ -754,4 +758,19 @@ test("the board wears the docs site's logo and fonts", async ({ page, board }) =
   expect(fonts[1]).toContain("SFMono-Regular");
   expect(fonts[1]).toContain("Liberation Mono");
   expect(fonts[2]).toMatch(/^ui-sans-serif/);
+});
+
+test("the item page's sides run to the window's edges", async ({ page, board }) => {
+  await page.goto(`${board.baseURL}/p/i%C5%9Fler/item/1`);
+  await expect(page.locator("#doc h1")).toBeVisible();
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  // the text side starts at the left edge, the documents end at the right,
+  // so the documents' scrollbar is the window's; the text keeps its inset
+  expect((await box("section.left")).x).toBe(0);
+  const docs = await box("#docpane");
+  expect(docs.x + docs.width).toBeCloseTo(width, 0);
+  expect((await box("section.left .sidehead")).x).toBeCloseTo(16, 0);
+  const tabs = await box("#doctabs");
+  expect(width - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(15);
 });
