@@ -791,4 +791,17 @@ test("on a narrow window the title stays readable and the table within the page"
   // the longest fixture title wraps by words, a few lines at most
   const cell = (await page.locator("tr.item[data-id='2'] td.title").boundingBox())!;
   expect(cell.height).toBeLessThan(100);
+  // when needs first and docs cannot keep their content on one line, they
+  // wrap it rather than push the table past the window
+  await page.setViewportSize({ width: 480, height: 900 });
+  await page.evaluate(() => {
+    // many badges: needs first and docs cannot keep them on one line here
+    const row = document.querySelector("tr.item[data-id='1']")!;
+    row.querySelector("td.needs")!.innerHTML = '<a class="needbadge" href="#">#2</a>'.repeat(6);
+    row.querySelector("td.docs")!.innerHTML = '<button class="docbadge">spec</button>'.repeat(5);
+    (window as any).layoutColumns();
+  });
+  await expect.poll(() => page.evaluate(() =>
+    document.querySelector("table.items")!.getBoundingClientRect().width <= document.documentElement.clientWidth + 0.5)).toBe(true);
+  expect((await page.locator("table.items th[data-col=title]").boundingBox())!.width).toBeGreaterThanOrEqual(130);
 });

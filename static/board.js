@@ -164,9 +164,10 @@ function draw(){
 // too narrow. A column dragged by its header's grip keeps that width; a
 // double-click on the grip fits the column to its content, at most the row.
 // No column is narrower than its header on one line, and needs first and
-// docs no narrower than all their content on one line. The table is never
-// wider than the page: what the minimums need comes out of whichever
-// column has the most room above its own, the title last.
+// docs no narrower than all their content on one line while it fits. The
+// table is never wider than the page: what the minimums need comes out of
+// whichever column has the most room above its own, the title last; then
+// needs first and docs wrap their badges.
 const FLEX={title:{basis:.4,grow:3},needs:{basis:.1,grow:1,oneLine:true},docs:{basis:.1,grow:1,oneLine:true}};
 const MIN_WIDTH=40;
 // The title, whatever else wants room, keeps a third of the row, up to
@@ -208,11 +209,17 @@ function layoutColumns(){
   let over=sum(w)-row;
   const title=ths.findIndex(th=>th.dataset.col==='title');
   const order=ths.map((th,n)=>n).sort((a,b)=>(a===title)-(b===title)||(w[b]-least[b])-(w[a]-least[a]));
-  for(const n of order){
-    if(over<=0)break;
-    const take=Math.min(over,w[n]-least[n]);
-    w[n]-=take; over-=take;
-  }
+  const give=floor=>{
+    for(const n of order){
+      if(over<=0)break;
+      const take=Math.max(0,Math.min(over,w[n]-floor(n)));
+      w[n]-=take; over-=take;
+    }
+  };
+  give(n=>least[n]);
+  // still too wide: needs first and docs wrap their badges, down to their
+  // header's width, before the table leaves the page
+  if(over>0)give(n=>FLEX[ths[n].dataset.col]?.oneLine?Math.max(MIN_WIDTH,Math.ceil(head[n])):least[n]);
   // every column dragged and narrower than the row, or minimums that do not fit
   if(!flex.length||over>0)table.style.width=sum(w)+'px';
   ths.forEach((th,n)=>{th.style.width=w[n]+'px';});
