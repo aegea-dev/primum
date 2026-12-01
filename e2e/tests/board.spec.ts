@@ -686,3 +686,39 @@ test("the sorted column's header shows the direction, smaller than its label", a
   await page.locator("#sort-select").selectOption("priority");
   await expect(page.locator("table.items .sortmark")).toHaveCount(0);
 });
+
+test("each side of the item page has a button back to its top", async ({ page, board }) => {
+  await page.goto(`${board.baseURL}/p/i%C5%9Fler/item/1`);
+  await expect(page.locator("#doc h1")).toBeVisible();
+  await page.locator("#edit").click();
+  await page.locator("#editor").fill(Array.from({ length: 80 }, (_, n) => `Satır ${n}: ğüşıöç`).join("\n\n"));
+  await page.locator("#save").click();
+  await expect(page.locator("#view p").nth(70)).toBeAttached();
+  await page.locator("#doc").evaluate((el) => { el.innerHTML += "<p>ayrıntı</p>".repeat(80); });
+  for (const [button, side] of [["#totop-text", "section.left"], ["#totop-docs", "#docpane"]]) {
+    // at the top it has nothing to do
+    await expect(page.locator(button)).toBeHidden();
+    await page.locator(side).evaluate((el) => { el.scrollTop = 800; });
+    await expect(page.locator(button)).toBeVisible();
+    // round, a triangle, at the bottom right of its side
+    const [b, s] = [(await page.locator(button).boundingBox())!, (await page.locator(side).boundingBox())!];
+    expect(b.width).toBeCloseTo(b.height, 0);
+    expect(b.x + b.width).toBeGreaterThan(s.x + s.width - 60);
+    expect(b.y + b.height).toBeGreaterThan(s.y + s.height - 60);
+    await expect(page.locator(button)).toHaveText("▲");
+    expect(await page.locator(button).evaluate((el) => getComputedStyle(el).borderRadius)).toBe("50%");
+    // on hover it says what it does
+    await page.locator(button).hover();
+    await expect.poll(() => page.locator(button).evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"scroll to the top"');
+    await page.locator(button).click();
+    await expect.poll(() => page.locator(side).evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(page.locator(button)).toBeHidden();
+  }
+  // stacked on a narrow window the page scrolls: one button, for the page
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await expect(page.locator("#totop-text")).toBeVisible();
+  await expect(page.locator("#totop-docs")).toBeHidden();
+  await page.locator("#totop-text").click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
